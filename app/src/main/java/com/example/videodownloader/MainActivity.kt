@@ -237,3 +237,206 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------- Tabs ----------
+    private fun showTab(i: Int) {
+        downloadPage.visibility = if (i == 0) View.VISIBLE else View.GONE
+        playPage.visibility = if (i == 1) View.VISIBLE else View.GONE
+        settingsPage.visibility = if (i == 2) View.VISIBLE else View.GONE
+        val on = 0xFFFFCC1D.toInt()
+        val off = 0xFF888888.toInt()
+        tabDownload.setTextColor(if (i == 0) on else off)
+        tabPlay.setTextColor(if (i == 1) on else off)
+        tabSettings.setTextColor(if (i == 2) on else off)
+        if (i == 1) loadFiles()
+    }
+
+    // ---------- Play tab ----------
+
+    private fun loadFiles() {
+        fileItems.clear()
+        try {
+            contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                arrayOf(
+                    MediaStore.Downloads._ID,
+                    MediaStore.Downloads.DISPLAY_NAME,
+                    MediaStore.Downloads.SIZE,
+                    MediaStore.Downloads.MIME_TYPE
+                ),
+                "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
+                arrayOf("Download/$FOLDER%"),
+                "${MediaStore.Downloads.DATE_ADDED} DESC"
+            )?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.Downloads._ID)
+                val nameCol = c.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME)
+                val sizeCol = c.getColumnIndexOrThrow(MediaStore.Downloads.SIZE)
+                val mimeCol = c.getColumnIndexOrThrow(MediaStore.Downloads.MIME_TYPE)
+                while (c.moveToNext()) {
+                    val uri = ContentUris.withAppendedId(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(idCol)
+                    )
+                    fileItems.add(
+                        FileItem(
+                            uri,
+                            c.getString(nameCol) ?: "file",
+                            c.getLong(sizeCol),
+                            c.getString(mimeCol) ?: "*/*"
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+        }
+        fileAdapter.notifyDataSetChanged()
+        emptyText.visibility = if (fileItems.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun openFile(item: FileItem) {
+        try {
+            val i = Intent(Intent.ACTION_VIEW)
+            i.setDataAndType(item.uri, item.mime)
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(i)
+        } catch (_: Exception) {
+            Toast.makeText(this, "No app found to open this file", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun confirmDelete(item: FileItem) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete this file?")
+            .setMessage(item.name)
+            .setPositiveButton("Delete") { _, _ ->
+                try {
+                    contentResolver.delete(item.uri, null, null)
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Could not delete the file", Toast.LENGTH_SHORT).show()
+                }
+                loadFiles()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    // ---------- Settings ----------
+
+    private fun updateQualityRow() {
+        val label = getSharedPreferences("app", MODE_PRIVATE)
+            .getString("defOpt", DEFAULT_QUALITY)
+        rowQuality.text = "Default quality: $label"
+    }
+
+    private fun chooseDefaultQuality() {
+        val all = Options.audio + Options.video
+        val labels = all.map { it.label }.toTypedArray()
+        val cur = getSharedPreferences("app", MODE_PRIVATE)
+            .getString("defOpt", DEFAULT_QUALITY)
+        AlertDialog.Builder(this)
+            .setTitle("Default quality")
+            .setSingleChoiceItems(labels, labels.indexOf(cur)) { d, which ->
+                getSharedPreferences("app", MODE_PRIVATE).edit()
+                    .putString("defOpt", labels[which]).apply()
+                applyDefault(labels[which])
+                updateQualityRow()
+                d.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun applyDefault(label: String) {
+        for ((id, opt) in optMap) {
+            if (opt.label == label) {
+                optionsGroup.check(id)
+                return
+            }
+        }
+    }
+
+    private fun shareApp() {
+        Toast.makeText(this, "Preparing...", Toast.LENGTH_SHORT).show()
+        thread {
+            try {
+                val dir = File(cacheDir, "share").apply { mkdirs() }
+                val out = File(dir, "ZeDownloader.apk")
+                File(applicationInfo.sourceDir).copyTo(out, overwrite = true)
+                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", out)
+                runOnUiThread {
+                    val i = Intent(Intent.ACTION_SEND)
+                    i.type = "application/vnd.android.package-archive"
+                    i.putExtra(Intent.EXTRA_STREAM, uri)
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(Intent.createChooser(i, "Share app"))
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "Could not share the app", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    // ---------- Updates and errors ----------
+
+    private fun autoUpdateIfNeeded() {
+        val prefs = getSharedPreferences("app", MODE_PRIVATE)
+        val last = prefs.getLong("lastUpdate", 0L)
+        if (System.currentTimeMillis() - last > 24L * 3600 * 1000) {
+            silentUpdate()
+        }
+    }
+
+    private fun silentUpdate() {
+        try {
+            YoutubeDL.getInstance()
+                .updateYoutubeDL(application, YoutubeDL.UpdateChannel.STABLE)
+            getSharedPreferences("app", MODE_PRIVATE).edit()
+                .putLong("lastUpdate", System.currentTimeMillis()).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun showError(friendly: String, e: Exception) {
+        lastError = friendly + "\n" + (e.message ?: e.toString())
+        statusText.text = friendly + "\n(Long-press this message to copy the details)"
+    }
+
+    // ---------- Download page ----------
+
+    private fun addHeader(text: String) {
+        val tv = TextView(this)
+        tv.text = text
+        tv.textSize = 14f
+        tv.setTextColor(0xFFFFCC1D.toInt())
+        tv.setPadding(0, 24, 0, 8)
+        optionsGroup.addView(tv)
+    }
+
+    private fun addOption(opt: Opt): Int {
+        val rb = RadioButton(this)
+        val id = View.generateViewId()
+        rb.id = id
+        rb.text = opt.label
+        rb.textSize = 16f
+        rb.setTextColor(0xFFFFFFFF.toInt())
+        optionsGroup.addView(rb)
+        optMap[id] = opt
+        return id
+    }
+
+    private fun buildOptions() {
+        addHeader("Music")
+        Options.audio.forEach { addOption(it) }
+        addHeader("Video")
+        Options.video.forEach { addOption(it) }
+        val def = getSharedPreferences("app", MODE_PRIVATE)
+            .getString("defOpt", DEFAULT_QUALITY) ?: DEFAULT_QUALITY
+        applyDefault(def)
+    }
+
+    private fun setButtons(enabled: Boolean) {
+        searchBtn.isEnabled = enabled
+        downloadBtn.isEnabled = enabled
+        val a = if (enabled) 1f else 0.5f
+        searchBtn.alpha = a
+        downloadBtn.alpha = a
+    }
