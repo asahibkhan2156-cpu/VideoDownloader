@@ -440,3 +440,167 @@ class MainActivity : AppCompatActivity() {
         searchBtn.alpha = a
         downloadBtn.alpha = a
     }
+        private fun search() {
+        val url = urlInput.text.toString().trim()
+        if (url.isEmpty()) {
+            statusText.text = "Paste a link first"
+            return
+        }
+        if (!ready) {
+            pendingSearch = true
+            statusText.text = "Please wait..."
+            return
+        }
+
+        setButtons(false)
+        statusText.text = "Searching..."
+        thumbView.visibility = View.GONE
+        titleText.visibility = View.GONE
+        optionsGroup.visibility = View.GONE
+        downloadBtn.visibility = View.GONE
+
+        thread {
+            try {
+                val request = YoutubeDLRequest(url)
+                request.addOption("--no-playlist")
+                val info = YoutubeDL.getInstance().getInfo(request)
+                val title = info.title ?: "Video"
+                val thumbUrl = info.thumbnail
+
+                val bmp = try {
+                    if (thumbUrl != null) {
+                        URL(thumbUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                    } else null
+                } catch (_: Exception) {
+                    null
+                }
+
+                runOnUiThread {
+                    if (bmp != null) {
+                        thumbView.setImageBitmap(bmp)
+                        thumbView.visibility = View.VISIBLE
+                    }
+                    titleText.text = title
+                    titleText.visibility = View.VISIBLE
+                    optionsGroup.visibility = View.VISIBLE
+                    downloadBtn.visibility = View.VISIBLE
+                    lastError = ""
+                    statusText.text = "Choose a quality and tap Download"
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    showError("Could not load this video. Check the link and try again.", e)
+                }
+                silentUpdate()
+            } finally {
+                runOnUiThread { setButtons(true) }
+            }
+        }
+    }
+
+    private fun startDownload() {
+        val url = urlInput.text.toString().trim()
+        val opt = optMap[optionsGroup.checkedRadioButtonId]
+        if (url.isEmpty() || opt == null) {
+            statusText.text = "Choose a link and a quality"
+            return
+        }
+        if (!ready) return
+
+        setButtons(false)
+        progressBar.progress = 0
+        statusText.text = "Starting download..."
+        DownloadService.begin(this)
+
+        thread {
+            val outDir = File(getExternalFilesDir(null), "tmp").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+            try {
+                val request = YoutubeDLRequest(url)
+                request.addOption("-o", "${outDir.absolutePath}/%(title).80s.%(ext)s")
+                request.addOption("--no-playlist")
+                request.addOption("-N", "8")
+                request.addOption("--retries", "10")
+                request.addOption("--fragment-retries", "10")
+
+                if (opt.isAudio) {
+                    if (opt.audioFormat == "m4a") {
+                        request.addOption("-f", "bestaudio[ext=m4a]/bestaudio")
+                        request.addOption("-x")
+                        request.addOption("--audio-format", "m4a")
+                    } else {
+                        request.addOption("-f", "bestaudio/best")
+                        request.addOption("-x")
+                        request.addOption("--audio-format", "mp3")
+                        request.addOption("--audio-quality", opt.quality)
+                    }
+                } else {
+                    val h = opt.height
+                    request.addOption(
+                        "-f",
+                        "bv*[height<=$h][ext=mp4]+ba[ext=m4a]/b[height<=$h][ext=mp4]/bv*[height<=$h]+ba/b[height<=$h]"
+                    )
+                    request.addOption("--merge-output-format", "mp4")
+                }
+
+                var lastPct = -1
+                YoutubeDL.getInstance().execute(request, null) { progress, _, _ ->
+                    val pct = progress.toInt()
+                    if (pct >= 0 && pct != lastPct) {
+                        lastPct = pct
+                        DownloadService.update(this, "Downloading... $pct%", pct)
+                        runOnUiThread {
+                            progressBar.progress = pct
+                            statusText.text = "Downloading... $pct%"
+                        }
+                    }
+                }
+
+                val files = outDir.listFiles()?.filter { it.isFile } ?: emptyList()
+                files.forEach { saveToDownloads(it) }
+
+                DownloadService.end(this, "Download complete")
+                runOnUiThread {
+                    progressBar.progress = 100
+                    lastError = ""
+                    statusText.text = "Done! Find it in the Play tab"
+                }
+            } catch (e: Exception) {
+                DownloadService.end(this, "Download failed")
+                runOnUiThread {
+                    showError("Download failed. Please try again.", e)
+                }
+                silentUpdate()
+            } finally {
+                outDir.deleteRecursively()
+                runOnUiThread { setButtons(true) }
+            }
+        }
+    }
+
+    private fun saveToDownloads(file: File) {
+        val mime = when (file.extension.lowercase()) {
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "mp4" -> "video/mp4"
+            "webm" -> "video/webm"
+            "mkv" -> "video/x-matroska"
+            else -> "application/octet-stream"
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, file.name)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(
+                MediaStore.Downloads.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER
+            )
+        }
+        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: return
+        contentResolver.openOutputStream(uri)?.use { out ->
+            file.inputStream().use { it.copyTo(out) }
+        }
+    }
+}
