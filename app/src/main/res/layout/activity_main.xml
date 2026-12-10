@@ -26,17 +26,28 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Video Downloader"
+                    android:text="Ze.Downloader"
                     android:textColor="#FFCC1D"
                     android:textSize="26sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/noticeText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="#332A00"
+                    android:padding="10dp"
+                    android:textColor="#FFCC1D"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
 
                 <EditText
                     android:id="@+id/urlInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:hint="Video link yahan paste karein"
+                    android:hint="Paste video link here"
                     android:inputType="textUri"
                     android:maxLines="3"
                     android:textColor="#FFFFFF"
@@ -99,7 +110,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Shuru ho raha hai..."
+                    android:text="Starting up..."
                     android:textColor="#BBBBBB" />
 
             </LinearLayout>
@@ -127,7 +138,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="Abhi koi file download nahi hui"
+                android:text="No downloads yet"
                 android:textColor="#888888"
                 android:visibility="gone" />
 
