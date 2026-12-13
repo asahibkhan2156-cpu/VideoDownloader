@@ -441,3 +441,220 @@ class MainActivity : AppCompatActivity() {
         lastError = friendly + "\n" + (e.message ?: e.toString())
         statusText.text = friendly + "\n(Long-press this message to copy the details)"
     }
+        // ---------- Download page ----------
+
+    private fun addHeader(text: String) {
+        val tv = TextView(this)
+        tv.text = text
+        tv.textSize = 14f
+        tv.setTextColor(0xFFFFCC1D.toInt())
+        tv.setPadding(0, 24, 0, 8)
+        optionsGroup.addView(tv)
+    }
+
+    private fun addOption(opt: Opt): Int {
+        val rb = RadioButton(this)
+        val id = View.generateViewId()
+        rb.id = id
+        rb.text = opt.label
+        rb.textSize = 16f
+        rb.setTextColor(0xFFFFFFFF.toInt())
+        optionsGroup.addView(rb)
+        optMap[id] = opt
+        return id
+    }
+
+    private fun buildOptions() {
+        addHeader("Music")
+        Options.audio.forEach { addOption(it) }
+        addHeader("Video")
+        Options.video.forEach { addOption(it) }
+        val def = getSharedPreferences("app", MODE_PRIVATE)
+            .getString("defOpt", DEFAULT_QUALITY) ?: DEFAULT_QUALITY
+        applyDefault(def)
+    }
+
+    private fun setButtons(enabled: Boolean) {
+        searchBtn.isEnabled = enabled
+        downloadBtn.isEnabled = enabled
+        val a = if (enabled) 1f else 0.5f
+        searchBtn.alpha = a
+        downloadBtn.alpha = a
+    }
+
+    private fun search() {
+        val url = urlInput.text.toString().trim()
+        if (url.isEmpty()) {
+            statusText.text = "Paste a link first"
+            return
+        }
+        if (!ready) {
+            pendingSearch = true
+            statusText.text = "Please wait..."
+            return
+        }
+
+        setButtons(false)
+        statusText.text = "Searching..."
+        thumbView.visibility = View.GONE
+        titleText.visibility = View.GONE
+        optionsGroup.visibility = View.GONE
+        downloadBtn.visibility = View.GONE
+
+        thread {
+            try {
+                val request = YoutubeDLRequest(url)
+                request.addOption("--no-playlist")
+                val info = YoutubeDL.getInstance().getInfo(request)
+                val title = info.title ?: "Video"
+                val thumbUrl = info.thumbnail
+
+                val bmp = try {
+                    if (thumbUrl != null) {
+                        URL(thumbUrl).openStream().use { BitmapFactory.decodeStream(it) }
+                    } else null
+                } catch (_: Exception) {
+                    null
+                }
+
+                runOnUiThread {
+                    currentUrl = url
+                    currentTitle = title
+                    currentThumb = thumbUrl
+                    if (bmp != null) {
+                        thumbView.setImageBitmap(bmp)
+                        thumbView.visibility = View.VISIBLE
+                    }
+                    titleText.text = title
+                    titleText.visibility = View.VISIBLE
+                    optionsGroup.visibility = View.VISIBLE
+                    downloadBtn.visibility = View.VISIBLE
+                    lastError = ""
+                    statusText.text = "Choose a quality and tap Download"
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    showError("Could not load this video. Check the link and try again.", e)
+                }
+                silentUpdate()
+            } finally {
+                runOnUiThread { setButtons(true) }
+            }
+        }
+    }
+
+    // ---------- Downloads ----------
+
+    private fun cleanName(s: String): String {
+        return s.replace(Regex("[\\\\/:*?\"<>|\\r\\n]"), " ").trim()
+    }
+
+    private fun confirmDownload() {
+        val opt = optMap[optionsGroup.checkedRadioButtonId]
+        if (currentUrl.isEmpty() || opt == null) {
+            statusText.text = "Choose a link and a quality"
+            return
+        }
+        val input = EditText(this)
+        input.setText(currentTitle)
+        input.maxLines = 3
+        AlertDialog.Builder(this)
+            .setTitle("Save as (" + opt.label + ")")
+            .setView(input)
+            .setPositiveButton("Download") { _, _ ->
+                val name = cleanName(input.text.toString()).ifEmpty { currentTitle }
+                DownloadManager.add(this, currentUrl, name, currentThumb, opt)
+                afterQueued()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun afterQueued() {
+        Toast.makeText(this, "Added to Downloading", Toast.LENGTH_SHORT).show()
+        thumbView.visibility = View.GONE
+        titleText.visibility = View.GONE
+        optionsGroup.visibility = View.GONE
+        downloadBtn.visibility = View.GONE
+        urlInput.setText("")
+        statusText.text = "Added to Downloading. Paste another link to download more."
+        rebuildRows()
+    }
+
+    private fun downloadMenu(t: DownloadTask) {
+        if (t.status == DownloadTask.FAILED) {
+            AlertDialog.Builder(this)
+                .setTitle(t.title)
+                .setMessage("This download failed.\n\n" + t.error.take(200))
+                .setPositiveButton("Retry") { _, _ -> DownloadManager.retry(this, t) }
+                .setNeutralButton("Remove") { _, _ -> DownloadManager.remove(t) }
+                .setNegativeButton("Close", null)
+                .show()
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle(t.title)
+                .setMessage("Cancel this download?")
+                .setPositiveButton("Cancel download") { _, _ -> DownloadManager.cancel(t) }
+                .setNegativeButton("Keep", null)
+                .show()
+        }
+    }
+
+    private fun rebuildRows() {
+        rows.clear()
+        val tasks = DownloadManager.tasks
+        if (tasks.isNotEmpty()) {
+            rows.add(PlayRow.Header("Downloading (" + tasks.size + ")"))
+            tasks.forEach { rows.add(PlayRow.Download(it)) }
+        }
+        if (fileItems.isNotEmpty()) {
+            rows.add(PlayRow.Header("Downloaded"))
+            fileItems.forEach { rows.add(PlayRow.Saved(it)) }
+        }
+        playAdapter.notifyDataSetChanged()
+        emptyText.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        tabPlay.text = if (tasks.isNotEmpty()) "Play (" + tasks.size + ")" else "Play"
+    }
+
+    private fun fileMenu(item: FileItem) {
+        AlertDialog.Builder(this)
+            .setTitle(item.name)
+            .setItems(arrayOf("Rename", "Delete")) { _, which ->
+                if (which == 0) renameFile(item) else confirmDelete(item)
+            }
+            .show()
+    }
+
+    private fun renameFile(item: FileItem) {
+        val dot = item.name.lastIndexOf('.')
+        val ext = if (dot > 0) item.name.substring(dot) else ""
+        val base = if (dot > 0) item.name.substring(0, dot) else item.name
+        val input = EditText(this)
+        input.setText(base)
+        input.maxLines = 3
+        AlertDialog.Builder(this)
+            .setTitle("Rename")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val n = cleanName(input.text.toString())
+                if (n.isNotEmpty()) {
+                    try {
+                        val v = ContentValues()
+                        v.put(MediaStore.Downloads.DISPLAY_NAME, n + ext)
+                        contentResolver.update(item.uri, v, null, null)
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Could not rename the file", Toast.LENGTH_SHORT).show()
+                    }
+                    loadFiles()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    override fun onDestroy() {
+        DownloadManager.onChange = null
+        DownloadManager.onFinished = null
+        super.onDestroy()
+    }
+}
