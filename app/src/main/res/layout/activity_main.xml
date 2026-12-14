@@ -24,11 +24,13 @@
                 android:padding="20dp">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="24dp"
+                    android:gravity="center"
                     android:text="Ze.Downloader"
                     android:textColor="#FFCC1D"
-                    android:textSize="26sp"
+                    android:textSize="34sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -42,25 +44,94 @@
                     android:textSize="14sp"
                     android:visibility="gone" />
 
-                <EditText
-                    android:id="@+id/urlInput"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:hint="Paste video link here"
-                    android:inputType="textUri"
-                    android:maxLines="3"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#888888" />
+                    android:layout_height="56dp"
+                    android:layout_marginTop="20dp"
+                    android:background="@drawable/bg_search_bar"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="6dp">
 
-                <Button
-                    android:id="@+id/searchBtn"
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/ic_download_arrow"
+                        android:tint="#FFCC1D" />
+
+                    <EditText
+                        android:id="@+id/urlInput"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="10dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="Search or paste link"
+                        android:imeOptions="actionSearch"
+                        android:inputType="textUri"
+                        android:maxLines="1"
+                        android:textColor="#FFFFFF"
+                        android:textColorHint="#888888"
+                        android:textSize="16sp" />
+
+                    <ImageView
+                        android:id="@+id/searchBtn"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_search_btn"
+                        android:padding="10dp"
+                        android:src="@drawable/ic_search"
+                        android:tint="#000000" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:backgroundTint="#FFCC1D"
-                    android:text="Search"
-                    android:textColor="#000000" />
+                    android:layout_marginTop="18dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/homeSearch"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="Search"
+                        android:textColor="#FFCC1D"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/homeYoutube"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="YouTube"
+                        android:textColor="#BBBBBB"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/homeMusic"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="Music"
+                        android:textColor="#BBBBBB"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/homeMore"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="More"
+                        android:textColor="#BBBBBB"
+                        android:textSize="15sp" />
+                </LinearLayout>
 
                 <ImageView
                     android:id="@+id/thumbView"
@@ -115,181 +186,3 @@
 
             </LinearLayout>
         </ScrollView>
-
-        <!-- Play page -->
-        <LinearLayout
-            android:id="@+id/playPage"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:padding="20dp"
-            android:visibility="gone">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Downloaded"
-                android:textColor="#FFCC1D"
-                android:textSize="26sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/emptyText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="No downloads yet"
-                android:textColor="#888888"
-                android:visibility="gone" />
-
-            <ListView
-                android:id="@+id/fileList"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginTop="12dp"
-                android:layout_weight="1"
-                android:divider="#222222"
-                android:dividerHeight="1dp" />
-        </LinearLayout>
-
-        <!-- Settings page -->
-        <ScrollView
-            android:id="@+id/settingsPage"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Settings"
-                    android:textColor="#FFCC1D"
-                    android:textSize="26sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:text="General"
-                    android:textColor="#888888"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/rowQuality"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="16dp"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:id="@+id/rowFolder"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="16dp"
-                    android:text="Download folder"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="Tools"
-                    android:textColor="#888888"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/rowUninstaller"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="16dp"
-                    android:text="App uninstaller"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="Info"
-                    android:textColor="#888888"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/rowShare"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="16dp"
-                    android:text="Share app"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:id="@+id/rowAbout"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="16dp"
-                    android:text="About"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
-            </LinearLayout>
-        </ScrollView>
-    </FrameLayout>
-
-    <!-- Bottom tabs -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="#111111"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/tabDownload"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="Download"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tabPlay"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="Play"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tabSettings"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:text="Settings"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-</LinearLayout>
