@@ -61,7 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var noticeText: TextView
     private lateinit var urlInput: EditText
-    private lateinit var searchBtn: Button
+    private lateinit var searchBtn: View
     private lateinit var thumbView: ImageView
     private lateinit var titleText: TextView
     private lateinit var optionsGroup: RadioGroup
@@ -186,7 +186,15 @@ class MainActivity : AppCompatActivity() {
         showTab(0)
         rebuildRows()
 
-        searchBtn.setOnClickListener { search() }
+        searchBtn.setOnClickListener { onSearchClick() }
+        urlInput.setOnEditorActionListener { _, _, _ ->
+            onSearchClick()
+            true
+        }
+        findViewById<View>(R.id.homeSearch).setOnClickListener { urlInput.requestFocus() }
+        findViewById<View>(R.id.homeYoutube).setOnClickListener { openSite("https://m.youtube.com/") }
+        findViewById<View>(R.id.homeMusic).setOnClickListener { openSite("https://music.youtube.com/") }
+        findViewById<View>(R.id.homeMore).setOnClickListener { showMoreSites() }
         downloadBtn.setOnClickListener { confirmDownload() }
 
         handleIntent(intent)
@@ -242,7 +250,8 @@ class MainActivity : AppCompatActivity() {
             if (ready) search() else pendingSearch = true
         }
     }
-        // ---------- Remote config ----------
+
+    // ---------- Remote config ----------
 
     private fun applyConfig(cfg: RemoteConfig) {
         if (cfg.notice.isNotBlank()) {
@@ -288,11 +297,16 @@ class MainActivity : AppCompatActivity() {
         tabDownload.setTextColor(if (i == 0) on else off)
         tabPlay.setTextColor(if (i == 1) on else off)
         tabSettings.setTextColor(if (i == 2) on else off)
+        tabDownload.compoundDrawableTintList =
+            android.content.res.ColorStateList.valueOf(if (i == 0) on else off)
+        tabPlay.compoundDrawableTintList =
+            android.content.res.ColorStateList.valueOf(if (i == 1) on else off)
+        tabSettings.compoundDrawableTintList =
+            android.content.res.ColorStateList.valueOf(if (i == 2) on else off)
         browser.show(i == 3)
         if (i == 1) loadFiles()
     }
-
-    // ---------- Play tab ----------
+        // ---------- Play tab ----------
 
     private fun loadFiles() {
         fileItems.clear()
@@ -441,7 +455,8 @@ class MainActivity : AppCompatActivity() {
         lastError = friendly + "\n" + (e.message ?: e.toString())
         statusText.text = friendly + "\n(Long-press this message to copy the details)"
     }
-        // ---------- Download page ----------
+
+    // ---------- Download page ----------
 
     private fun addHeader(text: String) {
         val tv = TextView(this)
@@ -480,6 +495,46 @@ class MainActivity : AppCompatActivity() {
         val a = if (enabled) 1f else 0.5f
         searchBtn.alpha = a
         downloadBtn.alpha = a
+    }
+
+    private fun onSearchClick() {
+        val t = urlInput.text.toString().trim()
+        if (t.isEmpty()) {
+            statusText.text = "Type a name or paste a link"
+            return
+        }
+        val isLink = t.startsWith("http://") || t.startsWith("https://") ||
+            (t.contains(".") && !t.contains(" ") && t.length > 3)
+        if (isLink) {
+            if (!t.startsWith("http")) urlInput.setText("https://$t")
+            search()
+        } else {
+            openSite(
+                "https://m.youtube.com/results?search_query=" +
+                    java.net.URLEncoder.encode(t, "UTF-8")
+            )
+        }
+    }
+
+    private fun openSite(url: String) {
+        browser.open(url)
+        showTab(3)
+    }
+
+    private fun showMoreSites() {
+        val names = arrayOf("Facebook", "Instagram", "TikTok", "X (Twitter)", "Dailymotion", "Vimeo")
+        val urls = arrayOf(
+            "https://m.facebook.com/",
+            "https://www.instagram.com/",
+            "https://www.tiktok.com/",
+            "https://x.com/",
+            "https://www.dailymotion.com/",
+            "https://vimeo.com/"
+        )
+        AlertDialog.Builder(this)
+            .setTitle("More sites")
+            .setItems(names) { _, i -> openSite(urls[i]) }
+            .show()
     }
 
     private fun search() {
