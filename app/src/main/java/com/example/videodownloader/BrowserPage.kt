@@ -49,7 +49,13 @@ class BrowserPage(
         // Tab button in the bottom bar
         tab.text = "Browser"
         tab.gravity = Gravity.CENTER
-        tab.textSize = 14f
+        tab.textSize = 11f
+        tab.compoundDrawablePadding = dp(2)
+        tab.setPadding(0, dp(8), 0, dp(6))
+        tab.setCompoundDrawablesWithIntrinsicBounds(
+            null, ctx.getDrawable(R.drawable.ic_globe), null, null
+        )
+        tab.compoundDrawableTintList = ColorStateList.valueOf(grey)
         tab.setTypeface(null, Typeface.BOLD)
         tab.setTextColor(grey)
         tabBar.addView(
@@ -148,10 +154,16 @@ class BrowserPage(
     fun show(on: Boolean) {
         page.visibility = if (on) View.VISIBLE else View.GONE
         tab.setTextColor(if (on) yellow else grey)
+        tab.compoundDrawableTintList = ColorStateList.valueOf(if (on) yellow else grey)
         if (on && !loaded) {
             loaded = true
             web.loadUrl("https://www.google.com")
         }
+    }
+
+    fun open(url: String) {
+        loaded = true
+        web.loadUrl(url)
     }
 
     fun handleBack(): Boolean {
