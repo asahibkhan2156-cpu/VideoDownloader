@@ -7,23 +7,32 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -76,8 +85,30 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rowQuality: TextView
     private lateinit var browser: BrowserPage
 
+    private val searchLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            val d = r.data
+            if (r.resultCode == RESULT_OK && d != null) {
+                val kind = d.getStringExtra("kind") ?: ""
+                val value = d.getStringExtra("value") ?: ""
+                when (kind) {
+                    "link" -> {
+                        urlInput.setText(value)
+                        if (ready) search() else pendingSearch = true
+                    }
+                    "query" -> openSite(
+                        "https://m.youtube.com/results?search_query=" +
+                            java.net.URLEncoder.encode(value, "UTF-8")
+                    )
+                    "site" -> openSite(value)
+                }
+            }
+        }
+
     @Volatile private var ready = false
     @Volatile private var pendingSearch = false
+    @Volatile private var retried = false
+    private var lastClip = ""
     private var lastError = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -118,7 +149,8 @@ class MainActivity : AppCompatActivity() {
                 pendingSearch = true
             }
         }
-        browser.tab.setOnClickListener { showTab(3) }
+        browser.tab.visibility = View.GONE
+        styleHome()
 
         playAdapter = PlayAdapter(this, rows)
         fileList.adapter = playAdapter
@@ -187,11 +219,8 @@ class MainActivity : AppCompatActivity() {
         rebuildRows()
 
         searchBtn.setOnClickListener { onSearchClick() }
-        urlInput.setOnEditorActionListener { _, _, _ ->
-            onSearchClick()
-            true
-        }
-        findViewById<View>(R.id.homeSearch).setOnClickListener { urlInput.requestFocus() }
+        urlInput.setOnClickListener { openSearchPage() }
+        findViewById<View>(R.id.homeSearch).setOnClickListener { openSearchPage() }
         findViewById<View>(R.id.homeYoutube).setOnClickListener { openSite("https://m.youtube.com/") }
         findViewById<View>(R.id.homeMusic).setOnClickListener { openSite("https://music.youtube.com/") }
         findViewById<View>(R.id.homeMore).setOnClickListener { showMoreSites() }
@@ -210,7 +239,6 @@ class MainActivity : AppCompatActivity() {
             try {
                 YoutubeDL.getInstance().init(application)
                 FFmpeg.getInstance().init(application)
-                autoUpdateIfNeeded()
                 ready = true
                 runOnUiThread {
                     setButtons(true)
@@ -220,6 +248,7 @@ class MainActivity : AppCompatActivity() {
                         search()
                     }
                 }
+                autoUpdateIfNeeded()
             } catch (e: Exception) {
                 runOnUiThread { showError("The app could not start. Please restart it.", e) }
             }
@@ -232,7 +261,37 @@ class MainActivity : AppCompatActivity() {
 
     override fun onBackPressed() {
         if (browser.handleBack()) return
+        if (browser.page.visibility == View.VISIBLE) {
+            showTab(0)
+            return
+        }
         super.onBackPressed()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) checkClipboard()
+    }
+
+    private fun checkClipboard() {
+        try {
+            if (downloadPage.visibility != View.VISIBLE) return
+            val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            val text = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() ?: return
+            val link = Regex("https?://\\S+").find(text)?.value ?: return
+            if (link == lastClip || link == currentUrl) return
+            lastClip = link
+            AlertDialog.Builder(this)
+                .setTitle("Link copied")
+                .setMessage(link.take(150))
+                .setPositiveButton("Search") { _, _ ->
+                    urlInput.setText(link)
+                    if (ready) search() else pendingSearch = true
+                }
+                .setNegativeButton("Ignore", null)
+                .show()
+        } catch (_: Exception) {
+        }
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -250,8 +309,7 @@ class MainActivity : AppCompatActivity() {
             if (ready) search() else pendingSearch = true
         }
     }
-
-    // ---------- Remote config ----------
+        // ---------- Remote config ----------
 
     private fun applyConfig(cfg: RemoteConfig) {
         if (cfg.notice.isNotBlank()) {
@@ -292,21 +350,74 @@ class MainActivity : AppCompatActivity() {
         downloadPage.visibility = if (i == 0) View.VISIBLE else View.GONE
         playPage.visibility = if (i == 1) View.VISIBLE else View.GONE
         settingsPage.visibility = if (i == 2) View.VISIBLE else View.GONE
-        val on = 0xFFFFCC1D.toInt()
+        val on = 0xFFFFFFFF.toInt()
         val off = 0xFF888888.toInt()
-        tabDownload.setTextColor(if (i == 0) on else off)
-        tabPlay.setTextColor(if (i == 1) on else off)
-        tabSettings.setTextColor(if (i == 2) on else off)
-        tabDownload.compoundDrawableTintList =
-            android.content.res.ColorStateList.valueOf(if (i == 0) on else off)
-        tabPlay.compoundDrawableTintList =
-            android.content.res.ColorStateList.valueOf(if (i == 1) on else off)
-        tabSettings.compoundDrawableTintList =
-            android.content.res.ColorStateList.valueOf(if (i == 2) on else off)
+        val sel = if (i == 3) 0 else i
+        tabDownload.setTextColor(if (sel == 0) on else off)
+        tabPlay.setTextColor(if (sel == 1) on else off)
+        tabSettings.setTextColor(if (sel == 2) on else off)
+        tabDownload.compoundDrawableTintList = ColorStateList.valueOf(if (sel == 0) on else off)
+        tabPlay.compoundDrawableTintList = ColorStateList.valueOf(if (sel == 1) on else off)
+        tabSettings.compoundDrawableTintList = ColorStateList.valueOf(if (sel == 2) on else off)
         browser.show(i == 3)
         if (i == 1) loadFiles()
     }
-        // ---------- Play tab ----------
+
+    // ---------- Home look ----------
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun styleHome() {
+        val bg = 0xFF181818.toInt()
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.setBackgroundDrawable(ColorDrawable(bg))
+        (downloadPage.parent.parent as View).setBackgroundColor(bg)
+        (tabDownload.parent as View).setBackgroundColor(bg)
+
+        val col = (downloadPage as ScrollView).getChildAt(0) as LinearLayout
+        val title = col.getChildAt(0) as TextView
+        val bar = col.getChildAt(2) as LinearLayout
+        val tabs = col.getChildAt(3) as LinearLayout
+
+        col.removeView(tabs)
+        col.addView(tabs, 0)
+        (tabs.layoutParams as LinearLayout.LayoutParams).topMargin = 0
+        (title.layoutParams as LinearLayout.LayoutParams).topMargin = dp(70)
+        title.textSize = 40f
+        (bar.layoutParams as LinearLayout.LayoutParams).topMargin = dp(36)
+
+        val stroke = GradientDrawable()
+        stroke.setColor(Color.TRANSPARENT)
+        stroke.setStroke(dp(1), 0xFF666666.toInt())
+        stroke.cornerRadius = dp(30).toFloat()
+        bar.background = stroke
+        (bar.getChildAt(0) as ImageView).imageTintList = ColorStateList.valueOf(0xFF888888.toInt())
+
+        urlInput.hint = "Search to download"
+        urlInput.isFocusable = false
+        urlInput.isCursorVisible = false
+
+        val line = GradientDrawable()
+        line.setColor(0xFFFFCC1D.toInt())
+        val under = LayerDrawable(arrayOf(line))
+        under.setLayerGravity(0, Gravity.BOTTOM)
+        under.setLayerHeight(0, dp(2))
+        val hs = findViewById<TextView>(R.id.homeSearch)
+        hs.background = under
+        hs.setTextColor(0xFFFFFFFF.toInt())
+        findViewById<TextView>(R.id.homeYoutube).setTextColor(0xFF888888.toInt())
+        findViewById<TextView>(R.id.homeMusic).setTextColor(0xFF888888.toInt())
+        findViewById<TextView>(R.id.homeMore).setTextColor(0xFF888888.toInt())
+    }
+
+    private fun openSearchPage() {
+        val i = Intent(this, SearchActivity::class.java)
+        i.putExtra("text", urlInput.text.toString())
+        searchLauncher.launch(i)
+    }
+
+    // ---------- Play tab ----------
 
     private fun loadFiles() {
         fileItems.clear()
@@ -430,24 +541,25 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
-
-    // ---------- Updates and errors ----------
+        // ---------- Updates and errors ----------
 
     private fun autoUpdateIfNeeded() {
         val prefs = getSharedPreferences("app", MODE_PRIVATE)
         val last = prefs.getLong("lastUpdate", 0L)
-        if (System.currentTimeMillis() - last > 24L * 3600 * 1000) {
+        if (System.currentTimeMillis() - last > 3L * 3600 * 1000) {
             silentUpdate()
         }
     }
 
-    private fun silentUpdate() {
-        try {
+    private fun silentUpdate(): Boolean {
+        return try {
             YoutubeDL.getInstance()
                 .updateYoutubeDL(application, YoutubeDL.UpdateChannel.STABLE)
             getSharedPreferences("app", MODE_PRIVATE).edit()
                 .putLong("lastUpdate", System.currentTimeMillis()).apply()
+            true
         } catch (_: Exception) {
+            false
         }
     }
 
@@ -500,7 +612,7 @@ class MainActivity : AppCompatActivity() {
     private fun onSearchClick() {
         val t = urlInput.text.toString().trim()
         if (t.isEmpty()) {
-            statusText.text = "Type a name or paste a link"
+            openSearchPage()
             return
         }
         val isLink = t.startsWith("http://") || t.startsWith("https://") ||
@@ -522,19 +634,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMoreSites() {
-        val names = arrayOf("Facebook", "Instagram", "TikTok", "X (Twitter)", "Dailymotion", "Vimeo")
-        val urls = arrayOf(
-            "https://m.facebook.com/",
-            "https://www.instagram.com/",
-            "https://www.tiktok.com/",
-            "https://x.com/",
-            "https://www.dailymotion.com/",
-            "https://vimeo.com/"
-        )
-        AlertDialog.Builder(this)
-            .setTitle("More sites")
-            .setItems(names) { _, i -> openSite(urls[i]) }
-            .show()
+        openSearchPage()
     }
 
     private fun search() {
@@ -560,6 +660,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val request = YoutubeDLRequest(url)
                 request.addOption("--no-playlist")
+                request.addOption("--socket-timeout", "20")
                 val info = YoutubeDL.getInstance().getInfo(request)
                 val title = info.title ?: "Video"
                 val thumbUrl = info.thumbnail
@@ -585,13 +686,24 @@ class MainActivity : AppCompatActivity() {
                     optionsGroup.visibility = View.VISIBLE
                     downloadBtn.visibility = View.VISIBLE
                     lastError = ""
+                    retried = false
                     statusText.text = "Choose a quality and tap Download"
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     showError("Could not load this video. Check the link and try again.", e)
                 }
-                silentUpdate()
+                if (!retried) {
+                    retried = true
+                    if (silentUpdate()) {
+                        runOnUiThread {
+                            statusText.text = "Engine updated. Trying again..."
+                            search()
+                        }
+                    }
+                } else {
+                    retried = false
+                }
             } finally {
                 runOnUiThread { setButtons(true) }
             }
