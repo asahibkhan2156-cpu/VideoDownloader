@@ -142,7 +142,6 @@ object DownloadManager {
         changed(true)
 
         val outDir = File(app.getExternalFilesDir(null), "tmp/${t.id}")
-        outDir.deleteRecursively()
         outDir.mkdirs()
         var success = false
         try {
@@ -151,8 +150,10 @@ object DownloadManager {
             request.addOption("-o", "${outDir.absolutePath}/${safeName(t.title)}.%(ext)s")
             request.addOption("--no-playlist")
             request.addOption("-N", "8")
-            request.addOption("--retries", "10")
-            request.addOption("--fragment-retries", "10")
+            request.addOption("--retries", "infinite")
+            request.addOption("--fragment-retries", "infinite")
+            request.addOption("--socket-timeout", "30")
+            request.addOption("--continue")
 
             if (opt.isAudio) {
                 if (opt.audioFormat == "m4a") {
@@ -174,20 +175,32 @@ object DownloadManager {
                 request.addOption("--merge-output-format", "mp4")
             }
 
-            YoutubeDL.getInstance().execute(request, t.processId) { progress, _, line ->
-                val pct = progress.toInt()
-                if (pct >= 0) t.percent = pct
-                val text: String = line ?: ""
-                val sp = speedRe.find(text)
-                if (sp != null) {
-                    t.speed = fmt(sp.groupValues[1], sp.groupValues[2], true)
+            var attempt = 0
+            while (true) {
+                try {
+                    YoutubeDL.getInstance().execute(request, t.processId) { progress, _, line ->
+                        val pct = progress.toInt()
+                        if (pct >= 0) t.percent = pct
+                        val text: String = line ?: ""
+                        val sp = speedRe.find(text)
+                        if (sp != null) {
+                            t.speed = fmt(sp.groupValues[1], sp.groupValues[2], true)
+                        }
+                        val sz = sizeRe.find(text)
+                        if (sz != null) {
+                            t.size = fmt(sz.groupValues[1], sz.groupValues[2], false)
+                        }
+                        changed(false)
+                        summaryNotification(app)
+                    }
+                    break
+                } catch (e: Exception) {
+                    attempt++
+                    if (t.cancelled || attempt >= 8) throw e
+                    t.speed = "Reconnecting..."
+                    changed(true)
+                    Thread.sleep(5000)
                 }
-                val sz = sizeRe.find(text)
-                if (sz != null) {
-                    t.size = fmt(sz.groupValues[1], sz.groupValues[2], false)
-                }
-                changed(false)
-                summaryNotification(app)
             }
 
             if (t.cancelled) return
@@ -204,7 +217,7 @@ object DownloadManager {
                 t.error = e.message ?: e.toString()
             }
         } finally {
-            outDir.deleteRecursively()
+            if (success || t.cancelled) outDir.deleteRecursively()
             if (t.cancelled) {
                 DownloadService.end(app, "Download cancelled")
             } else if (success) {
