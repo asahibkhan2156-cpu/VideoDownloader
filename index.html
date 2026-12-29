@@ -72,3 +72,81 @@ footer{padding:26px 0 40px;color:var(--muted);font-size:13px;border-top:1px soli
     <!-- Ad code goes here later -->
     Advertisement
   </div>
+    <section>
+    <h2>Why Ze.Downloader</h2>
+    <div class="grid">
+      <div class="card"><b>Search and sites.</b> Search by name or open popular sites from the built-in list, and add your own.</div>
+      <div class="card"><b>Share and save.</b> Use the Share menu in any app, or paste a link. If you copied one, the app offers to use it.</div>
+      <div class="card"><b>Pick your quality.</b> MP3 or video from 144p up to 4K. Choose what suits your phone and data.</div>
+      <div class="card"><b>Up to 10 at once.</b> Watch speed in KB/s or MB/s, rename files, and cancel or retry any download.</div>
+      <div class="card"><b>Slow network? It keeps going.</b> Downloads reconnect and resume instead of failing.</div>
+      <div class="card"><b>Always up to date.</b> The download engine updates itself in the background.</div>
+      <div class="card"><b>Background downloads.</b> Downloads continue while the app is minimized, with progress in the notification.</div>
+      <div class="card"><b>Your library.</b> Downloaded files appear with thumbnails in the Play tab.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Formats and quality</h2>
+    <table>
+      <tr><th>Type</th><th>Options</th></tr>
+      <tr><td>Music</td><td>M4A, MP3 70K, 128K, 160K, 320K</td></tr>
+      <tr><td>Video</td><td>144p, 240p, 360p, 480p, 720p, 1080p, 2K, 4K</td></tr>
+    </table>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <details><summary>Is Ze.Downloader free?</summary>
+      <p>Yes. You can download and use the app for free.</p></details>
+    <details><summary>My phone says the app is not from the Play Store.</summary>
+      <p>That is expected for apps installed from a website. If Play Protect asks, choose to install anyway.</p></details>
+    <details><summary>The install failed.</summary>
+      <p>If you already have an older Ze.Downloader, uninstall it first and install the new file again.</p></details>
+    <details><summary>Is it an alternative to apps like Snaptube or Vidmate?</summary>
+      <p>It does a similar job: saving videos and music from links you share. Ze.Downloader is a separate app and is not affiliated with those apps.</p></details>
+    <details><summary>A video will not load. What can I do?</summary>
+      <p>Make sure the link opens a single video, not a search page, channel or post. Check your connection and try again. The app updates its engine on its own and retries once automatically. Some videos are private, age-restricted or blocked in your country and cannot be saved.</p></details>
+    <details><summary>Why is a 4K file so big?</summary>
+      <p>4K video can be hundreds of megabytes or more. Some players cannot play it, so try VLC or MX Player.</p></details>
+    <details><summary>Does it work on iPhone?</summary>
+      <p>No. Ze.Downloader is for Android phones only.</p></details>
+  </section>
+
+  <footer>
+    Only download content you own or have permission to save. You are responsible for how you use the app and for following the rules of the sites you use.
+  </footer>
+</div>
+<script>
+(function () {
+  var REPO = 'asahibkhan2156-cpu/VideoDownloader';
+  function showCount(n) {
+    var el = document.getElementById('count');
+    el.textContent = n.toLocaleString('en-US') + ' downloads';
+    el.hidden = false;
+  }
+  try { var c = sessionStorage.getItem('zeCount'); if (c) showCount(+c); } catch (e) {}
+  fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=100')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (list) {
+      var n = 0;
+      list.forEach(function (rel) {
+        (rel.assets || []).forEach(function (a) { n += a.download_count || 0; });
+      });
+      try { sessionStorage.setItem('zeCount', n); } catch (e) {}
+      showCount(n);
+    }).catch(function () {});
+  fetch('config.json', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (cfg) {
+      if (cfg.notice) {
+        var n = document.getElementById('notice');
+        n.textContent = cfg.notice;
+        n.hidden = false;
+      }
+      if (cfg.adsEnabled) document.getElementById('ad-slot').hidden = false;
+    }).catch(function () {});
+})();
+</script>
+</body>
+</html>
