@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://asahibkhan2156-cpu.github.io/VideoDownloader/sitemap.xml
