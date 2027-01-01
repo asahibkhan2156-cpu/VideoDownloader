@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ze.Downloader - Free Video and Music Downloader APK for Android</title>
 <meta name="description" content="Download Ze.Downloader for Android. Save videos and music from the links you share. MP3 up to 320K, video up to 4K, built-in search, background downloads.">
-<link rel="canonical" href="https://asahibkhan2156-cpu.github.io/VideoDownloader/">
+<link rel="canonical" href="https://ze-downloader.github.io/">
 <meta property="og:title" content="Ze.Downloader - Free Video and Music Downloader for Android">
 <meta property="og:description" content="Search or paste a link, pick MP3 or video up to 4K, and save it to your phone.">
 <meta property="og:type" content="website">
@@ -65,7 +66,7 @@ footer{padding:26px 0 40px;color:var(--muted);font-size:13px;border-top:1px soli
       <span>Android 10 or newer, about 120 MB, free</span>
       <span id="count" hidden></span>
     </div>
-    <a class="btn" id="dl" href="https://github.com/asahibkhan2156-cpu/VideoDownloader/releases/latest/download/app-debug.apk">Download APK</a>
+    <a class="btn" id="dl" href="https://github.com/ze-downloader/ze-downloader.github.io/releases/latest/download/app-debug.apk">Download APK</a>
   </div>
 
   <div class="slot" id="ad-slot" hidden>
@@ -119,7 +120,7 @@ footer{padding:26px 0 40px;color:var(--muted);font-size:13px;border-top:1px soli
 </div>
 <script>
 (function () {
-  var REPO = 'asahibkhan2156-cpu/VideoDownloader';
+  var REPO = 'ze-downloader/ze-downloader.github.io';
   function showCount(n) {
     var el = document.getElementById('count');
     el.textContent = n.toLocaleString('en-US') + ' downloads';
